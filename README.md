@@ -51,3 +51,13 @@ GitHub-hosted runner deployments are temporary.
 ## Next Milestone
 
 Automated deployment and safe rollback.
+
+## Automated Release and Rollback Lab
+
+DeployGuard 360 demonstrates automated release deployment,
+failure detection and verified rollback to a stable Docker image.
+
+See [Rollback Architecture](docs/rollback.md).
+
+The GitHub Actions workflow runs the release experiment after
+the vulnerability gate passes and uploads a JSON recovery report.
