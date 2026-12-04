@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeployGuard 360</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#080f1e;
+color:#e2e8f0;
+font-family:Arial,sans-serif;
+}
+main{
+max-width:1100px;
+margin:50px auto;
+padding:24px;
+}
+h1{font-size:42px;color:#38bdf8}
+.subtitle{color:#94a3b8;line-height:1.7}
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:18px;
+margin-top:30px;
+}
+.card{
+background:#111c30;
+border:1px solid #26364f;
+border-radius:14px;
+padding:24px;
+}
+.card h2{color:#38bdf8}
+footer{margin-top:40px;color:#94a3b8}
+</style>
+</head>
+<body>
+<main>
+<h1>DeployGuard 360</h1>
+<p class="subtitle">
+Automated CI/CD | Deployment Security | Safe Rollback
+</p>
+
+<div class="grid">
+
+<div class="card">
+<small>Application Health</small>
+<h2 id="health">Checking...</h2>
+<p>Live health verification</p>
+</div>
+
+<div class="card">
+<small>Release Version</small>
+<h2 id="version">Checking...</h2>
+<p>Current application release</p>
+</div>
+
+<div class="card">
+<small>CI/CD Platform</small>
+<h2>GitHub Actions</h2>
+<p>Automated pipeline project</p>
+</div>
+
+<div class="card">
+<small>Recovery Policy</small>
+<h2>Safe Rollback</h2>
+<p>Deployment verification planned</p>
+</div>
+
+</div>
+
+<footer>
+DeployGuard 360 | DevOps Engineering
+</footer>
+</main>
+
+<script>
+async function refresh(){
+try{
+const response=await fetch('/health',{
+cache:'no-store',
+signal:AbortSignal.timeout(3000)
+});
+const data=await response.json();
+document.getElementById('health').textContent=
+data.status.toUpperCase();
+document.getElementById('health').style.color=
+response.ok?'#34d399':'#f87171';
+document.getElementById('version').textContent=
+data.version;
+}catch{
+document.getElementById('health').textContent=
+'UNAVAILABLE';
+document.getElementById('health').style.color=
+'#f87171';
+}
+setTimeout(refresh,5000);
+}
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+name: DeployGuard 360 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployguard-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-scan:
+    name: Test, Build and Secure
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Python environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate application
+        run: |
+          python -m compileall -q app
+          bash -n scripts/smoke-test.sh
+
+      - name: Automated unit tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t deployguard-360:${{ github.sha }} .
+
+      - name: Deploy test container
+        run: |
+          docker run -d \
+            --name deployguard-ci \
+            --memory=128m \
+            --cpus=0.5 \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            -p 127.0.0.1:8099:8080 \
+            deployguard-360:${{ github.sha }}
+
+      - name: Application smoke tests
+        run: |
+          ./scripts/smoke-test.sh \
+            http://127.0.0.1:8099 1.0.0
+
+      - name: Container security checks
+        run: |
+          test "$(docker exec deployguard-ci id -u)" != "0"
+
+          test "$(docker inspect deployguard-ci \
+            --format '{{.HostConfig.ReadonlyRootfs}}')" = "true"
+
+          echo "Container security checks passed"
+
+      - name: Trivy vulnerability scanning
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: deployguard-360:${{ github.sha }}
+          format: table
+          output: trivy-report.txt
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployguard-security-report
+          path: trivy-report.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Pipeline summary
+        if: success()
+        run: |
+          echo "## DeployGuard 360 CI" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Unit tests: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Docker build: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Smoke tests: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Container security: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Vulnerability gate: Passed" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup test container
+        if: always()
+        run: |
+          docker logs deployguard-ci || true
+          docker rm -f deployguard-ci || true
